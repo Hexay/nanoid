@@ -206,6 +206,9 @@ fn generic_impl<F: FnMut(usize) -> Vec<u8>>(
     // Assert that the masking does not truncate the alphabet. (See #9)
     debug_assert!(alphabet.len() <= mask + 1);
 
+    // `id.len()` counts bytes, and a character can have several.
+    let mut chars = 0;
+
     loop {
         let bytes = random(step);
 
@@ -215,7 +218,8 @@ fn generic_impl<F: FnMut(usize) -> Vec<u8>>(
             if alphabet.len() > byte {
                 id.push(alphabet[byte]);
 
-                if id.len() == size {
+                chars += 1;
+                if chars == size {
                     return;
                 }
             }
@@ -270,6 +274,16 @@ mod test_format {
         let id: String = nanoid!(42, &alphabet::SAFE[0..62]);
 
         assert_eq!(id.len(), 42);
+    }
+
+    #[test]
+    fn non_power_2_multi_byte() {
+        fn random(size: usize) -> Vec<u8> {
+            [0, 1, 2].iter().cloned().cycle().take(size).collect()
+        }
+
+        assert_eq!(format(random, &['\u{e4}', '\u{f6}', '\u{fc}'], 4), "\u{e4}\u{f6}\u{fc}\u{e4}");
+        assert_eq!(format(random, &['a', '\u{f6}', 'c'], 5), "a\u{f6}ca\u{f6}");
     }
 
     #[test]
